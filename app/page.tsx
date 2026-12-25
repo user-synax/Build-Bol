@@ -16,7 +16,20 @@ const STEPS = [
   { n: 2, label: "Awaaz", desc: "Record ya upload karo" },
   { n: 3, label: "Posts", desc: "Transcript se posts" },
   { n: 4, label: "Reel", desc: "Voiceover aur export" },
+  { n: 5, label: "Journey", desc: "Day 1–5 ka recap" },
 ] as const;
+
+const JOURNEY_KEY = "buildbol:journey:v1";
+
+interface JourneyEntry {
+  id: string; // repo + date, dedup ke liye
+  repo: string;
+  date: string;
+  totals: DaySummary["totals"];
+  commits: { message: string; additions: number; deletions: number }[];
+  transcript: string;
+  xPost: string;
+}
 
 // Mic/upload bina chal sake iske liye commits se hi voice-note jaisa text.
 // Ye sirf editable starting point hai — asal posts iske baad LLM se bante hain.
@@ -69,12 +82,32 @@ export default function Home() {
   const [selectedHook, setSelectedHook] = useState(0);
   const [copied, setCopied] = useState("");
 
+  // Step 5: journey (localStorage — MongoDB ki jagah, zero setup)
+  const [journey, setJourney] = useState<JourneyEntry[]>([]);
+  const [recap, setRecap] = useState<GenerateOutput | null>(null);
+  const [recapLoading, setRecapLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(JOURNEY_KEY);
+      if (raw) setJourney(JSON.parse(raw) as JourneyEntry[]);
+    } catch {}
+  }, []);
+
+  function persistJourney(next: JourneyEntry[]) {
+    setJourney(next);
+    try {
+      localStorage.setItem(JOURNEY_KEY, JSON.stringify(next));
+    } catch {}
+  }
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
   const canGo = (n: number) =>
-    n === 1 || (n <= 3 && !!summary) || (n === 4 && !!result);
+    n === 1 || n === 5 || (n <= 3 && !!summary) || (n === 4 && !!result);
+  const sortedJourney = [...journey].sort((a, b) => a.date.localeCompare(b.date));
   const isDone = (n: number) =>
     n === 1 ? !!summary : n === 2 ? !!transcript.trim() : n === 3 ? !!result : false;
 
@@ -198,10 +231,64 @@ export default function Home() {
       setResult(data);
       setScenes(data.scenes);
       setSelectedHook(0);
+      // Din journey mein save (wahi repo+date dobara banaya to purana replace)
+      const entry: JourneyEntry = {
+        id: `${summary.repo}-${summary.date}`,
+        repo: summary.repo,
+        date: summary.date,
+        totals: summary.totals,
+        commits: summary.commits.map((c) => ({
+          message: c.message,
+          additions: c.additions,
+          deletions: c.deletions,
+        })),
+        transcript,
+        xPost: (data as GenerateOutput).xPost,
+      };
+      persistJourney([...journey.filter((e) => e.id !== entry.id), entry]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation fail");
     } finally {
       setGenerating(false);
+    }
+  }
+
+  async function makeRecap() {
+    if (sortedJourney.length === 0) return;
+    setRecapLoading(true);
+    setError("");
+    setRecap(null);
+    try {
+      const combinedSummary = {
+        repo: [...new Set(sortedJourney.map((e) => e.repo))].join(", "),
+        date: sortedJourney[sortedJourney.length - 1].date,
+        totals: {
+          commits: sortedJourney.reduce((a, e) => a + e.totals.commits, 0),
+          filesChanged: sortedJourney.reduce((a, e) => a + e.totals.filesChanged, 0),
+          additions: sortedJourney.reduce((a, e) => a + e.totals.additions, 0),
+          deletions: sortedJourney.reduce((a, e) => a + e.totals.deletions, 0),
+        },
+        commits: sortedJourney.flatMap((e) => e.commits),
+      };
+      const combinedTranscript = sortedJourney
+        .map((e, i) => `Day ${i + 1} (${e.date}): ${e.transcript}`)
+        .join("\n");
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          summary: combinedSummary,
+          transcript: combinedTranscript,
+          language,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Recap fail ho gaya");
+      setRecap(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Recap fail ho gaya");
+    } finally {
+      setRecapLoading(false);
     }
   }
 
@@ -465,6 +552,9 @@ export default function Home() {
 
               {result && (
                 <div className="flex flex-col gap-6 border-t border-border pt-6">
+                  <p className="text-xs text-muted-foreground">
+                    ✓ Ye din Journey (Step 5) mein save ho gaya — saare din milke final recap banega.
+                  </p>
                   <div>
                     <h3 className="mb-2 font-medium">Hook choose karo</h3>
                     <div className="flex flex-col gap-2">
@@ -547,6 +637,98 @@ export default function Home() {
                 <p className="text-sm text-muted-foreground">
                   Pehle Step 3 mein posts banao, phir reel banegi.
                 </p>
+              )}
+            </section>
+          )}
+
+          {/* STEP 5 — Journey */}
+          {step === 5 && (
+            <section className="flex flex-col gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Journey</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Har din ke posts yahan save hote hain. Saare din milke ek final recap post banta hai.
+                </p>
+              </div>
+
+              {sortedJourney.length === 0 ? (
+                <div className="rounded-2xl border border-border p-6 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Abhi journey khaali hai. Step 3 mein jab posts banao ge, wo din yahan save ho jayega.
+                  </p>
+                  <Button className="mt-4" onClick={() => setStep(1)}>
+                    Pehla din shuru karo →
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {sortedJourney.length} din save hai · total{" "}
+                    {sortedJourney.reduce((a, e) => a + e.totals.commits, 0)} commits
+                  </p>
+                  <ul className="flex flex-col gap-3">
+                    {sortedJourney.map((e, i) => (
+                      <li key={e.id} className="rounded-2xl border border-border p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium">
+                              Day {i + 1} · <span className="font-mono text-sm">{e.date}</span>
+                            </p>
+                            <p className="font-mono text-xs text-muted-foreground">
+                              {e.repo} · {e.totals.commits} commits · +{e.totals.additions} −
+                              {e.totals.deletions}
+                            </p>
+                            <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+                              {e.transcript}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="shrink-0 text-muted-foreground"
+                            onClick={() =>
+                              persistJourney(journey.filter((x) => x.id !== e.id))
+                            }
+                          >
+                            Hatao
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Button className="self-start" onClick={makeRecap} disabled={recapLoading}>
+                    {recapLoading ? "Recap ban raha hai…" : "Final recap post banao"}
+                  </Button>
+
+                  {recap && (
+                    <div className="flex flex-col gap-4 border-t border-border pt-5">
+                      <div className="rounded-2xl border border-border p-4">
+                        <div className="mb-2 flex items-center justify-between">
+                          <h3 className="text-sm font-medium">
+                            Recap X post{" "}
+                            <span className="font-mono text-xs text-muted-foreground">
+                              ({recap.xPost.length}/280)
+                            </span>
+                          </h3>
+                          <Button size="sm" variant="ghost" onClick={() => copyText(recap.xPost, "recap-x")}>
+                            {copied === "recap-x" ? "Copied!" : "Copy"}
+                          </Button>
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm">{recap.xPost}</p>
+                      </div>
+                      <div className="rounded-2xl border border-border p-4">
+                        <div className="mb-2 flex items-center justify-between">
+                          <h3 className="text-sm font-medium">Recap LinkedIn post</h3>
+                          <Button size="sm" variant="ghost" onClick={() => copyText(recap.linkedinPost, "recap-li")}>
+                            {copied === "recap-li" ? "Copied!" : "Copy"}
+                          </Button>
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm">{recap.linkedinPost}</p>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </section>
           )}
