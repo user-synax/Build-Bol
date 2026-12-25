@@ -8,11 +8,12 @@ const bodySchema = z.object({
   language: z.enum(LANGUAGE_VALUES),
 });
 
-// English ke liye English persona, baaki Hinglish/Hindi ke liye enhi persona.
+// Reel-specific personas (Bulbul docs): Hindi/Hinglish ke liye sunny_hi_reels,
+// English ke liye sunny_en_social. Ads persona ke mukable reels energy sahi lagti hai.
 const VOICE_BY_LANGUAGE = {
-  hinglish: { code: "hi-IN", speaker: "shubh_enhi_ads" },
-  hindi: { code: "hi-IN", speaker: "shubh_enhi_ads" },
-  english: { code: "en-IN", speaker: "simran_en_customer" },
+  hinglish: { code: "hi-IN", speaker: "sunny_hi_reels" },
+  hindi: { code: "hi-IN", speaker: "sunny_hi_reels" },
+  english: { code: "en-IN", speaker: "sunny_en_social" },
 } as const;
 
 export async function POST(request: Request) {

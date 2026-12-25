@@ -157,19 +157,16 @@ export default function Home() {
 
   return (
     <main className="flex flex-1 flex-col items-center gap-10 p-8">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="font-display text-4xl font-bold tracking-tight">BuildBol</h1>
-        <p className="max-w-md text-muted-foreground">
-          Apna build bolo — din ke commits aur ek chhote voice note se ready-to-publish
-          post aur reel.
-        </p>
+      <div className="flex flex-col items-center gap-1 text-center">
+        <h1 className="font-display text-3xl font-bold tracking-tight">BuildBol</h1>
+        <p className="text-sm text-muted-foreground">Apna build bolo — commits + voice note → post aur reel</p>
       </div>
 
-      <nav className="flex flex-wrap justify-center gap-2 text-sm">
+      <nav className="flex flex-wrap justify-center gap-1.5 text-xs">
         {["1. Repo", "2. Awaaz", "3. Posts", "4. Reel"].map((label, i) => (
           <span
             key={label}
-            className={`rounded-full px-3 py-1 ${
+            className={`rounded-full px-2.5 py-1 ${
               i + 1 === activeStep
                 ? "bg-foreground font-medium text-background"
                 : i + 1 < activeStep
@@ -186,7 +183,7 @@ export default function Home() {
       {error && <p className="-my-4 text-destructive">{error}</p>}
 
       {/* Step 1: commits */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border border-border bg-card/40 p-5">
+      <section className="flex w-full max-w-xl flex-col items-center gap-4">
         <h2 className="font-display text-lg font-semibold">1. Apni repo aur date</h2>
         <form onSubmit={fetchCommits} className="flex w-full flex-wrap gap-2">
           <Input
@@ -246,7 +243,7 @@ export default function Home() {
       </section>
 
       {/* Step 2: voice note */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-card/40 p-5">
+      <section className="flex w-full max-w-xl flex-col items-center gap-3 border-t border-border pt-8">
         <h2 className="font-display text-lg font-semibold">2. Apni awaaz mein batao (30 sec)</h2>
         {recording ? (
           <Button variant="destructive" onClick={stopRecording}>
@@ -266,7 +263,7 @@ export default function Home() {
       </section>
 
       {/* Step 3: transcript + language + generate */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-card/40 p-5">
+      <section className="flex w-full max-w-xl flex-col items-center gap-3 border-t border-border pt-8">
         <h2 className="font-display text-lg font-semibold">3. Posts banao</h2>
         <textarea
           className={textareaClass}
@@ -291,9 +288,6 @@ export default function Home() {
         <Button onClick={generate} disabled={!summary || !transcript.trim() || generating}>
           {generating ? "Posts ban rahe hain…" : "Posts banao"}
         </Button>
-        {!summary && (
-          <p className="text-xs text-muted-foreground">Pehle Step 1 mein commits fetch karo.</p>
-        )}
       </section>
 
       {/* Step 4: result */}
