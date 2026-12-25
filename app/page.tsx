@@ -306,6 +306,29 @@ export default function Home() {
     setTimeout(() => setCopied(""), 1500);
   }
 
+  const stepHint =
+    step === 1
+      ? summary
+        ? "Commits mil gaye — Continue dabao"
+        : "Repo link daalo, phir Commits dikhao dabao"
+      : step === 2
+        ? recording
+          ? "Bolna shuru karo — 30 sec baad khud rukega"
+          : audioUrl
+            ? "Awaaz sun lo, phir Text banao dabao"
+            : "Record karo ya file upload karo — ek option chuno"
+        : step === 3
+          ? result
+            ? "Posts copy karo — Reel chahiye to Continue dabao"
+            : transcript.trim()
+              ? "Transcript check karo, phir Posts banao dabao"
+              : "Text likho, ya Step 2 se commits se text banao"
+          : step === 4
+            ? "Voiceover banao → Preview suno → Export karo"
+            : journey.length
+              ? "Recap banao — saare din ek post mein"
+              : "Posts banaoge to din yahan save hoga";
+
   const textareaClass =
     "w-full rounded-md border border-input bg-transparent p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -378,15 +401,33 @@ export default function Home() {
             ))}
           </nav>
 
+          {/* Abhi kya karna hai — hamesha dikhta guidance bar */}
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
+            <p className="text-sm">
+              <span className="font-medium">Abhi karna hai:</span>{" "}
+              <span className="text-muted-foreground">{stepHint}</span>
+            </p>
+            <span className="shrink-0 font-mono text-xs text-muted-foreground">
+              {step === 5 ? "Journey" : `Step ${step}/4`}
+            </span>
+          </div>
+          <div className="-mt-3 h-1 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-foreground transition-all duration-500"
+              style={{ width: `${(Math.min(step, 4) / 4) * 100}%` }}
+            />
+          </div>
+
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           {/* STEP 1 — Repo */}
           {step === 1 && (
-            <section className="flex flex-col gap-4">
+            <section className="flex max-w-2xl flex-col gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold">Apni repo aur date</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Public GitHub repo ka link dalo — login nahi chahiye, bass 10 second.
+                <h2 className="font-display text-3xl font-bold tracking-tight">Aaj kya banaya?</h2>
+                <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+                  Pehle apna public GitHub repo link dalo — commits hum khud nikaal lenge.
+                  Abhi bas itna hi karna hai.
                 </p>
               </div>
               <form onSubmit={fetchCommits} className="flex flex-wrap gap-2">
@@ -404,8 +445,8 @@ export default function Home() {
                   onChange={(e) => setDate(e.target.value)}
                   required
                 />
-                <Button type="submit" className="h-11" disabled={loading || !repoUrl}>
-                  {loading ? "Checking…" : "Commits lao"}
+                <Button type="submit" className="h-11 w-full sm:w-auto" disabled={loading || !repoUrl}>
+                  {loading ? "Checking…" : "Commits dikhao →"}
                 </Button>
               </form>
 
@@ -437,7 +478,7 @@ export default function Home() {
                       aur sirf voice note se posts banao.
                     </p>
                   )}
-                  <Button className="mt-5" onClick={() => setStep(2)}>
+                  <Button className="mt-5 h-11 w-full sm:w-auto" onClick={() => setStep(2)}>
                     Continue → Awaaz batao
                   </Button>
                 </div>
@@ -447,17 +488,18 @@ export default function Home() {
 
           {/* STEP 2 — Awaaz */}
           {step === 2 && (
-            <section className="flex flex-col gap-4">
+            <section className="flex max-w-2xl flex-col gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold">Apni awaaz mein batao</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  30 second mein batao aaj kya banaya — bas itna hi chahiye posts ke liye.
+                <h2 className="font-display text-3xl font-bold tracking-tight">Ab apni awaaz mein batao</h2>
+                <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+                  Sirf ek option chuno — record, upload, ya commits se text auto-banao.
+                  Awaaz nahi de sakte to koi baat nahi, teesra option sabke liye hai.
                 </p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-border p-6 text-center">
-                  <p className="font-medium">Record karo</p>
+                  <p className="font-medium">Option A · Record karo</p>
                   {recording ? (
                     <div className="flex w-full flex-col items-center gap-3">
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -476,7 +518,7 @@ export default function Home() {
                 </div>
 
                 <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border p-6 text-center transition-colors hover:border-foreground/40">
-                  <p className="font-medium">Audio upload karo</p>
+                  <p className="font-medium">Option B · Audio upload karo</p>
                   <p className="text-xs text-muted-foreground">
                     Mic nahi hai to phone ka voice note yahan daalo (max 30 sec)
                   </p>
@@ -492,7 +534,7 @@ export default function Home() {
               {audioUrl && (
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-border p-5">
                   <audio src={audioUrl} controls className="w-full max-w-sm" />
-                  <Button onClick={transcribe} disabled={transcribing}>
+                  <Button className="h-11 px-6 text-base" onClick={transcribe} disabled={transcribing}>
                     {transcribing ? "Transcribe ho raha…" : "Text mein badlo →"}
                   </Button>
                 </div>
@@ -519,11 +561,12 @@ export default function Home() {
 
           {/* STEP 3 — Posts */}
           {step === 3 && (
-            <section className="flex flex-col gap-5">
+            <section className="flex max-w-2xl flex-col gap-5">
               <div>
-                <h2 className="font-display text-2xl font-bold">Posts banao</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Transcript check kar lo, phir ek click mein posts taiyaar.
+                <h2 className="font-display text-3xl font-bold tracking-tight">Bas ek click — posts taiyaar</h2>
+                <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+                  Neeche text check karo (galti ho to sudhaar lo), phir bada wala button dabao.
+                  Hooks, X post aur LinkedIn post khud ban jayenge.
                 </p>
               </div>
 
@@ -551,7 +594,7 @@ export default function Home() {
               </div>
 
               <Button
-                className="self-start"
+                className="h-11 w-full px-6 text-base sm:w-auto"
                 onClick={generate}
                 disabled={!summary || !transcript.trim() || generating}
               >
@@ -617,7 +660,7 @@ export default function Home() {
                     />
                   </div>
 
-                  <Button className="self-start" onClick={() => setStep(4)}>
+                  <Button className="h-11 w-full sm:w-auto" onClick={() => setStep(4)}>
                     Continue → Reel banao
                   </Button>
                 </div>
@@ -629,9 +672,9 @@ export default function Home() {
           {step === 4 && (
             <section className="flex flex-col gap-4">
               <div>
-                <h2 className="font-display text-2xl font-bold">Reel taiyaar hai</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Voiceover suno, script badlo, export karke download karo.
+                <h2 className="font-display text-3xl font-bold tracking-tight">Reel suno, phir download karo</h2>
+                <p className="mt-1 max-w-lg text-sm text-muted-foreground">
+                  Teen steps — 1) Voiceover banao 2) Preview suno 3) Export karke download karo.
                 </p>
               </div>
               {scenes.length > 0 && (reelTotals || summary) ? (
