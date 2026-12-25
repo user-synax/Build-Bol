@@ -103,6 +103,8 @@ app/
     transcribe/route.ts  Saaras transcription
     generate/route.ts  105B se hooks, posts, scenes
     voice/route.ts     Bulbul voiceover
+    journey/route.ts   MongoDB mein journey entries (save/list/delete)
+    health/route.ts    Deploy env check (Sarvam/GitHub/Mongo status)
 components/
   ReelPlayer.tsx       Canvas reel preview + export
   ui/                  shadcn components
