@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ReelPlayer from "@/components/ReelPlayer";
@@ -11,7 +11,16 @@ import { LANGUAGE_VALUES, type GenerateOutput, type OutputLanguage } from "@/ser
 const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const MAX_SECONDS = 30;
 
+const STEPS = [
+  { n: 1, label: "Repo", desc: "Public link aur date" },
+  { n: 2, label: "Awaaz", desc: "Record ya upload karo" },
+  { n: 3, label: "Posts", desc: "Transcript se posts" },
+  { n: 4, label: "Reel", desc: "Voiceover aur export" },
+] as const;
+
 export default function Home() {
+  const [step, setStep] = useState(1);
+
   // Step 1: commits
   const [repoUrl, setRepoUrl] = useState("");
   const [date, setDate] = useState(todayIST);
@@ -37,6 +46,15 @@ export default function Home() {
   const [scenes, setScenes] = useState<GenerateOutput["scenes"]>([]);
   const [selectedHook, setSelectedHook] = useState(0);
   const [copied, setCopied] = useState("");
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
+  const canGo = (n: number) =>
+    n === 1 || (n <= 3 && !!summary) || (n === 4 && !!result);
+  const isDone = (n: number) =>
+    n === 1 ? !!summary : n === 2 ? !!transcript.trim() : n === 3 ? !!result : false;
 
   async function fetchCommits(e: React.FormEvent) {
     e.preventDefault();
@@ -99,7 +117,7 @@ export default function Home() {
       }, 1000);
       recorder.addEventListener("stop", () => clearInterval(timer), { once: true });
     } catch {
-      setError("Mic permission nahi mili — browser mein allow karo, ya neeche audio file upload karo");
+      setError("Mic permission nahi mili — browser mein allow karo, ya audio file upload karo");
     }
   }
 
@@ -134,6 +152,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Transcription fail");
       setTranscript(data.transcript);
+      setStep(3);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Transcription fail");
     } finally {
@@ -170,214 +189,343 @@ export default function Home() {
     setTimeout(() => setCopied(""), 1500);
   }
 
-  const activeStep = result ? 4 : summary && transcript.trim() ? 3 : summary ? 2 : 1;
-
   const textareaClass =
     "w-full rounded-md border border-input bg-transparent p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-10 p-8">
-      <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="font-display text-3xl font-bold tracking-tight">BuildBol</h1>
-        <p className="text-sm text-muted-foreground">Apna build bolo — commits + voice note → post aur reel</p>
-      </div>
-
-      <nav className="flex flex-wrap justify-center gap-1.5 text-xs">
-        {["1. Repo", "2. Awaaz", "3. Posts", "4. Reel"].map((label, i) => (
-          <span
-            key={label}
-            className={`rounded-full px-2.5 py-1 ${
-              i + 1 === activeStep
-                ? "bg-foreground font-medium text-background"
-                : i + 1 < activeStep
-                  ? "border border-border text-foreground"
-                  : "border border-border text-muted-foreground"
-            }`}
-          >
-            {i + 1 < activeStep ? "✓ " : ""}
-            {label}
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6">
+      {/* Header */}
+      <header className="mb-8 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="rounded-lg bg-foreground px-2.5 py-1 font-display text-lg font-bold text-background">
+            B
           </span>
-        ))}
-      </nav>
-
-      {error && <p className="-my-4 text-destructive">{error}</p>}
-
-      {/* Step 1: commits */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-4">
-        <h2 className="font-display text-lg font-semibold">1. Apni repo aur date</h2>
-        <form onSubmit={fetchCommits} className="flex w-full flex-wrap gap-2">
-          <Input
-            className="min-w-56 flex-1"
-            placeholder="https://github.com/owner/repo"
-            value={repoUrl}
-            onChange={(e) => setRepoUrl(e.target.value)}
-            required
-          />
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-          <Button type="submit" disabled={loading || !repoUrl}>
-            {loading ? "Checking…" : "Fetch commits"}
-          </Button>
-        </form>
-
-        {summary && (
-          <div className="w-full">
-            <p className="mb-3 text-sm text-muted-foreground">
-              {summary.date} ko <span className="font-mono text-foreground">{summary.repo}</span>{" "}
-              mein {summary.totals.commits} commits mile — {summary.totals.filesChanged} files
-              badli, +{summary.totals.additions} lines judin, −{summary.totals.deletions} lines
-              hatai gayin.
-            </p>
-            {summary.commits.length === 0 ? (
-              <p className="text-muted-foreground">Is din koi commit nahi mila.</p>
-            ) : (
-              <ul className="flex flex-col gap-4">
-                {summary.commits.map((c) => (
-                  <li key={c.sha} className="border-b border-border pb-3">
-                    <p className="font-medium">{c.message.split("\n")[0]}</p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {new Date(c.date).toLocaleTimeString("en-IN", {
-                        timeZone: "Asia/Kolkata",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      · +{c.additions} −{c.deletions}
-                    </p>
-                    {c.files.length > 0 && (
-                      <details className="mt-1 text-xs text-muted-foreground">
-                        <summary className="cursor-pointer">Files dekho ({c.files.length})</summary>
-                        <ul className="mt-1 font-mono">
-                          {c.files.map((f) => (
-                            <li key={f.filename}>
-                              {f.filename} (+{f.additions} −{f.deletions})
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
-
-      {/* Step 2: voice note */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-3 border-t border-border pt-8">
-        <h2 className="font-display text-lg font-semibold">2. Apni awaaz mein batao (30 sec)</h2>
-        {recording ? (
-          <Button variant="destructive" onClick={stopRecording}>
-            Stop karo ({seconds}s / {MAX_SECONDS}s)
-          </Button>
-        ) : (
-          <Button onClick={startRecording}>Record karo</Button>
-        )}
-        {!recording && (
-          <label className="text-xs text-muted-foreground">
-            Mic nahi hai? Audio file upload karo
-            <input
-              type="file"
-              accept="audio/*"
-              className="mt-1 block text-xs"
-              onChange={onAudioFile}
-            />
-          </label>
-        )}
-        {audioUrl && (
-          <div className="flex flex-col items-center gap-2">
-            <audio src={audioUrl} controls />
-            <Button variant="outline" onClick={transcribe} disabled={transcribing}>
-              {transcribing ? "Transcribe ho raha…" : "Transcribe karo"}
-            </Button>
-          </div>
-        )}
-      </section>
-
-      {/* Step 3: transcript + language + generate */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-3 border-t border-border pt-8">
-        <h2 className="font-display text-lg font-semibold">3. Posts banao</h2>
-        <textarea
-          className={textareaClass}
-          rows={3}
-          placeholder="Voice note ka text yahan aayega — galti ho to theek kar do. Chaaho to seedha yahan type bhi kar sakte ho."
-          value={transcript}
-          onChange={(e) => setTranscript(e.target.value)}
-        />
-        <div className="flex gap-2">
-          {LANGUAGE_VALUES.map((lang) => (
-            <Button
-              key={lang}
-              size="sm"
-              variant={language === lang ? "default" : "outline"}
-              onClick={() => setLanguage(lang)}
-              className="capitalize"
-            >
-              {lang}
-            </Button>
-          ))}
+          <span className="font-display text-xl font-bold tracking-tight">BuildBol</span>
         </div>
-        <Button onClick={generate} disabled={!summary || !transcript.trim() || generating}>
-          {generating ? "Posts ban rahe hain…" : "Posts banao"}
-        </Button>
-      </section>
+        <p className="hidden text-xs text-muted-foreground sm:block">
+          Commits + awaaz → Posts + Reel
+        </p>
+      </header>
 
-      {/* Step 4: result */}
-      {result && (
-        <section className="flex w-full max-w-4xl flex-col gap-6">
-          <div>
-            <h3 className="mb-2 font-display font-semibold">Hook choose karo</h3>
-            <div className="flex flex-col gap-2">
-              {result.hooks.map((hook, i) => (
-                <button
-                  key={i}
-                  onClick={() => setSelectedHook(i)}
-                  className={`rounded-md border p-3 text-left text-sm ${
-                    selectedHook === i
-                      ? "border-foreground bg-accent"
-                      : "border-border hover:bg-accent/50"
-                  }`}
-                >
-                  {hook}
-                </button>
-              ))}
-            </div>
-          </div>
+      <div className="flex items-start gap-10">
+        {/* Step rail (desktop) */}
+        <aside className="sticky top-6 hidden w-52 shrink-0 flex-col gap-1 lg:flex">
+          {STEPS.map((s) => (
+            <button
+              key={s.n}
+              disabled={!canGo(s.n)}
+              onClick={() => setStep(s.n)}
+              className={`flex items-start gap-3 rounded-xl p-3 text-left transition-colors ${
+                step === s.n
+                  ? "bg-accent"
+                  : canGo(s.n)
+                    ? "hover:bg-accent/60"
+                    : "opacity-40"
+              }`}
+            >
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                  isDone(s.n) || step === s.n
+                    ? "bg-foreground text-background"
+                    : "border border-border text-muted-foreground"
+                }`}
+              >
+                {isDone(s.n) ? "✓" : s.n}
+              </span>
+              <span>
+                <span className="block text-sm font-medium">{s.label}</span>
+                <span className="block text-xs text-muted-foreground">{s.desc}</span>
+              </span>
+            </button>
+          ))}
+        </aside>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-display font-semibold">
-                X post <span className="font-mono text-xs text-muted-foreground">({result.xPost.length}/280)</span>
-              </h3>
-              <Button size="sm" variant="outline" onClick={() => copyText(result.xPost, "x")}>
-                {copied === "x" ? "Copied!" : "Copy"}
+        {/* Main panel */}
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          {/* Stepper (mobile) */}
+          <nav className="flex flex-wrap gap-1.5 text-xs lg:hidden">
+            {STEPS.map((s) => (
+              <button
+                key={s.n}
+                disabled={!canGo(s.n)}
+                onClick={() => setStep(s.n)}
+                className={`rounded-full px-2.5 py-1 ${
+                  step === s.n
+                    ? "bg-foreground font-medium text-background"
+                    : "border border-border text-muted-foreground"
+                }`}
+              >
+                {isDone(s.n) ? "✓ " : ""}
+                {s.n}. {s.label}
+              </button>
+            ))}
+          </nav>
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          {/* STEP 1 — Repo */}
+          {step === 1 && (
+            <section className="flex flex-col gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Apni repo aur date</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Public GitHub repo ka link dalo — login nahi chahiye, bass 10 second.
+                </p>
+              </div>
+              <form onSubmit={fetchCommits} className="flex flex-wrap gap-2">
+                <Input
+                  className="h-11 min-w-56 flex-1 text-base"
+                  placeholder="https://github.com/owner/repo"
+                  value={repoUrl}
+                  onChange={(e) => setRepoUrl(e.target.value)}
+                  required
+                />
+                <Input
+                  type="date"
+                  className="h-11"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
+                <Button type="submit" className="h-11" disabled={loading || !repoUrl}>
+                  {loading ? "Checking…" : "Commits lao"}
+                </Button>
+              </form>
+
+              {summary && (
+                <div className="rounded-2xl border border-border p-5">
+                  <p className="text-sm text-muted-foreground">
+                    {summary.date} ko{" "}
+                    <span className="font-mono text-foreground">{summary.repo}</span> mein{" "}
+                    {summary.totals.commits} commits mile — {summary.totals.filesChanged} files
+                    badli, +{summary.totals.additions} lines judin, −
+                    {summary.totals.deletions} lines hatai gayin.
+                  </p>
+                  {summary.commits.length > 0 ? (
+                    <ul className="mt-4 flex flex-col divide-y divide-border">
+                      {summary.commits.map((c) => (
+                        <li key={c.sha} className="flex items-baseline justify-between gap-4 py-2.5">
+                          <span className="truncate text-sm font-medium">
+                            {c.message.split("\n")[0]}
+                          </span>
+                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                            +{c.additions} −{c.deletions}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      Is din koi commit nahi mila — doosri date try karo, ya phir bhi aage badho
+                      aur sirf voice note se posts banao.
+                    </p>
+                  )}
+                  <Button className="mt-5" onClick={() => setStep(2)}>
+                    Continue → Awaaz batao
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* STEP 2 — Awaaz */}
+          {step === 2 && (
+            <section className="flex flex-col gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Apni awaaz mein batao</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  30 second mein batao aaj kya banaya — bas itna hi chahiye posts ke liye.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-border p-6 text-center">
+                  <p className="font-medium">Record karo</p>
+                  {recording ? (
+                    <div className="flex w-full flex-col items-center gap-3">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full bg-destructive transition-all"
+                          style={{ width: `${(seconds / MAX_SECONDS) * 100}%` }}
+                        />
+                      </div>
+                      <Button variant="destructive" onClick={stopRecording}>
+                        Stop karo ({seconds}s)
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button onClick={startRecording}>Record shuru karo</Button>
+                  )}
+                </div>
+
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border p-6 text-center transition-colors hover:border-foreground/40">
+                  <p className="font-medium">Audio upload karo</p>
+                  <p className="text-xs text-muted-foreground">
+                    Mic nahi hai to phone ka voice note yahan daalo (max 30 sec)
+                  </p>
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="mt-1 block text-xs"
+                    onChange={onAudioFile}
+                  />
+                </label>
+              </div>
+
+              {audioUrl && (
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-border p-5">
+                  <audio src={audioUrl} controls className="w-full max-w-sm" />
+                  <Button onClick={transcribe} disabled={transcribing}>
+                    {transcribing ? "Transcribe ho raha…" : "Text mein badlo →"}
+                  </Button>
+                </div>
+              )}
+
+              <Button variant="ghost" className="self-start" onClick={() => setStep(3)}>
+                Mic nahi hai, seedha text likhunga →
               </Button>
-            </div>
-            <textarea className={textareaClass} rows={5} defaultValue={result.xPost} readOnly />
-          </div>
+            </section>
+          )}
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-display font-semibold">LinkedIn post</h3>
-              <Button size="sm" variant="outline" onClick={() => copyText(result.linkedinPost, "li")}>
-                {copied === "li" ? "Copied!" : "Copy"}
-              </Button>
-            </div>
-            <textarea className={textareaClass} rows={8} defaultValue={result.linkedinPost} readOnly />
-          </div>
+          {/* STEP 3 — Posts */}
+          {step === 3 && (
+            <section className="flex flex-col gap-5">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Posts banao</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Transcript check kar lo, phir ek click mein posts taiyaar.
+                </p>
+              </div>
 
-          <div>
-            <h3 className="mb-2 font-display font-semibold">4. Reel banao</h3>
-            {summary && (
-              <ReelPlayer
-                scenes={scenes}
-                onScenesChange={setScenes}
-                totals={summary.totals}
-                language={language}
+              <textarea
+                className={textareaClass}
+                rows={4}
+                placeholder="Voice note ka text yahan aayega — galti ho to theek kar do. Yahan seedha type bhi kar sakte ho."
+                value={transcript}
+                onChange={(e) => setTranscript(e.target.value)}
               />
-            )}
-          </div>
-        </section>
-      )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">Language:</span>
+                {LANGUAGE_VALUES.map((lang) => (
+                  <Button
+                    key={lang}
+                    size="sm"
+                    variant={language === lang ? "default" : "outline"}
+                    onClick={() => setLanguage(lang)}
+                    className="capitalize"
+                  >
+                    {lang}
+                  </Button>
+                ))}
+              </div>
+
+              <Button
+                className="self-start"
+                onClick={generate}
+                disabled={!summary || !transcript.trim() || generating}
+              >
+                {generating ? "Posts ban rahe hain…" : "Posts banao"}
+              </Button>
+
+              {result && (
+                <div className="flex flex-col gap-6 border-t border-border pt-6">
+                  <div>
+                    <h3 className="mb-2 font-medium">Hook choose karo</h3>
+                    <div className="flex flex-col gap-2">
+                      {result.hooks.map((hook, i) => (
+                        <button
+                          key={i}
+                          onClick={() => setSelectedHook(i)}
+                          className={`rounded-xl border p-4 text-left text-sm transition-colors ${
+                            selectedHook === i
+                              ? "border-foreground bg-accent"
+                              : "border-border hover:bg-accent/50"
+                          }`}
+                        >
+                          {hook}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-border p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h3 className="text-sm font-medium">
+                        X post{" "}
+                        <span className="font-mono text-xs text-muted-foreground">
+                          ({result.xPost.length}/280)
+                        </span>
+                      </h3>
+                      <Button size="sm" variant="ghost" onClick={() => copyText(result.xPost, "x")}>
+                        {copied === "x" ? "Copied!" : "Copy"}
+                      </Button>
+                    </div>
+                    <textarea
+                      className="w-full resize-y bg-transparent text-sm outline-none"
+                      rows={4}
+                      value={result.xPost}
+                      onChange={(e) => setResult({ ...result, xPost: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="rounded-2xl border border-border p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h3 className="text-sm font-medium">LinkedIn post</h3>
+                      <Button size="sm" variant="ghost" onClick={() => copyText(result.linkedinPost, "li")}>
+                        {copied === "li" ? "Copied!" : "Copy"}
+                      </Button>
+                    </div>
+                    <textarea
+                      className="w-full resize-y bg-transparent text-sm outline-none"
+                      rows={7}
+                      value={result.linkedinPost}
+                      onChange={(e) => setResult({ ...result, linkedinPost: e.target.value })}
+                    />
+                  </div>
+
+                  <Button className="self-start" onClick={() => setStep(4)}>
+                    Continue → Reel banao
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* STEP 4 — Reel */}
+          {step === 4 && (
+            <section className="flex flex-col gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Reel taiyaar hai</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Voiceover suno, script badlo, export karke download karo.
+                </p>
+              </div>
+              {summary && result ? (
+                <ReelPlayer
+                  scenes={scenes}
+                  onScenesChange={setScenes}
+                  totals={summary.totals}
+                  language={language}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Pehle Step 3 mein posts banao, phir reel banegi.
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* Bottom nav */}
+          {step > 1 && (
+            <div className="mt-2">
+              <Button variant="ghost" onClick={() => setStep(step - 1)}>
+                ← Peeche
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
     </main>
   );
 }
