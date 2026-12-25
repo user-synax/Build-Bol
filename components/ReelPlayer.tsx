@@ -22,8 +22,14 @@ const MIME_CANDIDATES = [
   "video/webm;codecs=vp8,opus",
   "video/webm",
 ];
-const ACCENT = "#fbbf24";
-const ACCENT2 = "#f472b6";
+// Har scene ka apna color theme — video boring ek-rang ka nahi lagta
+const PALETTES = [
+  { a: "#fbbf24", b: "#f472b6", rgbA: "251,191,36", rgbB: "244,114,182" },
+  { a: "#a78bfa", b: "#22d3ee", rgbA: "167,139,250", rgbB: "34,211,238" },
+  { a: "#4ade80", b: "#facc15", rgbA: "74,222,128", rgbB: "250,204,21" },
+  { a: "#fb923c", b: "#f472b6", rgbA: "251,146,60", rgbB: "244,114,182" },
+  { a: "#38bdf8", b: "#a78bfa", rgbA: "56,189,248", rgbB: "167,139,250" },
+];
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const easeOut = (n: number) => 1 - Math.pow(1 - clamp01(n), 3);
@@ -113,6 +119,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
     if (!scene) return;
     const dur = durationsRef.current[idx] || 1;
     const p = clamp01(local / dur);
+    const pal = PALETTES[idx % PALETTES.length];
 
     // --- background: dark + moving accent glows ---
     ctx.fillStyle = "#09090b";
@@ -124,8 +131,8 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       ctx.fillStyle = g;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    glow(240 + Math.sin(elapsedSec * 0.6) * 60, 420, 520, "rgba(167,139,250,0.20)");
-    glow(860, 1450 + Math.cos(elapsedSec * 0.45) * 70, 560, "rgba(251,191,36,0.14)");
+    glow(240 + Math.sin(elapsedSec * 0.6) * 60, 420, 520, `rgba(${pal.rgbA},0.22)`);
+    glow(860, 1450 + Math.cos(elapsedSec * 0.45) * 70, 560, `rgba(${pal.rgbB},0.16)`);
 
     // subtle dot grid texture
     ctx.fillStyle = "rgba(255,255,255,0.05)";
@@ -136,6 +143,19 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
         ctx.fill();
       }
     }
+
+    // floating particles — hawa mein halka movement, video zinda lagti hai
+    ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 26; i++) {
+      const prog = (i * 173 + elapsedSec * (36 + (i % 5) * 14)) % (H + 120);
+      const yy = H - prog + 60;
+      const xx = 60 + ((i * 397) % (W - 120)) + Math.sin(elapsedSec * 1.3 + i) * 18;
+      ctx.globalAlpha = 0.10 + 0.28 * Math.abs(Math.sin(elapsedSec * 1.5 + i * 1.7));
+      ctx.beginPath();
+      ctx.arc(xx, yy, 2 + (i % 3) * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // --- story-style segmented progress bars (top) ---
     const barY = 44;
@@ -149,7 +169,10 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       rr(ctx, x, barY, segW, 10, 5);
       ctx.fill();
       if (fill > 0) {
-        ctx.fillStyle = "#fafafa";
+        const segGrad = ctx.createLinearGradient(x, 0, x + segW, 0);
+        segGrad.addColorStop(0, pal.a);
+        segGrad.addColorStop(1, pal.b);
+        ctx.fillStyle = segGrad;
         rr(ctx, x, barY, segW * fill, 10, 5);
         ctx.fill();
       }
@@ -161,6 +184,10 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
     ctx.font = '700 380px "Space Grotesk", sans-serif';
     ctx.fillText(String(idx + 1).padStart(2, "0"), W - 30, 480);
     ctx.textAlign = "left";
+
+    // --- scene entrance motion: content halke se settle hota hai ---
+    ctx.save();
+    ctx.translate(0, local < 0.6 ? (1 - easeOut(local / 0.6)) * 46 : 0);
 
     // --- scene type pill (top-left, bars ke neeche) ---
     ctx.font = '600 30px "Geist Mono", monospace';
@@ -219,12 +246,18 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       shade.addColorStop(1, "rgba(0,0,0,0.88)");
       ctx.fillStyle = shade;
       ctx.fillRect(0, H - 720, W, 720);
-      ctx.fillStyle = "#fafafa";
+      const shotGrad = ctx.createLinearGradient(90, 0, W - 90, 0);
+      shotGrad.addColorStop(0, "#fafafa");
+      shotGrad.addColorStop(1, pal.a);
+      ctx.fillStyle = shotGrad;
       ctx.font = '700 78px "Space Grotesk", sans-serif';
       const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 2);
       lines.forEach((l, i) => ctx.fillText(l, 90, subBoxY - 70 - (lines.length - 1 - i) * 96));
-    } else if (scene.visual === "stat") {
-      ctx.fillStyle = "#fafafa";
+     } else if (scene.visual === "stat") {
+      const capGrad = ctx.createLinearGradient(90, 0, W - 90, 0);
+      capGrad.addColorStop(0, "#fafafa");
+      capGrad.addColorStop(1, pal.a);
+      ctx.fillStyle = capGrad;
       ctx.font = '700 80px "Space Grotesk", sans-serif';
       const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 2);
       lines.forEach((l, i) => {
@@ -279,8 +312,19 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 4);
       const titleGrad = ctx.createLinearGradient(90, 0, W - 90, 0);
       titleGrad.addColorStop(0, "#fafafa");
-      titleGrad.addColorStop(0.6, "#fde68a");
-      titleGrad.addColorStop(1, ACCENT2);
+      titleGrad.addColorStop(0.6, pal.a);
+      titleGrad.addColorStop(1, pal.b);
+      // title ke peeche expand hote rings — depth aur energy
+      ctx.save();
+      ctx.strokeStyle = `rgba(${pal.rgbB},1)`;
+      ctx.lineWidth = 3;
+      [270, 380, 500].forEach((r, ri) => {
+        ctx.globalAlpha = 0.35 * easeOut(p / (0.5 + ri * 0.18));
+        ctx.beginPath();
+        ctx.arc(W / 2, 900, r * (0.82 + 0.18 * easeOut(p)), 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.restore();
       lines.forEach((l, i) => {
         const lp = easeOut((p - i * 0.14) / 0.45);
         ctx.save();
@@ -290,8 +334,8 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
         ctx.restore();
       });
       const grad = ctx.createLinearGradient(90, 0, 90 + 520, 0);
-      grad.addColorStop(0, ACCENT);
-      grad.addColorStop(1, ACCENT2);
+      grad.addColorStop(0, pal.a);
+      grad.addColorStop(1, pal.b);
       ctx.fillStyle = grad;
       rr(ctx, 90, 780 + lines.length * 152 + 10, 520 * easeOut(p / 0.7), 18, 9);
       ctx.fill();
@@ -302,6 +346,13 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
     ctx.fillStyle = "rgba(250,250,250,0.75)";
     ctx.font = '700 42px "Space Grotesk", sans-serif';
     ctx.fillText("BuildBol", 60, H - 42);
+    // decorative equalizer bars (bottom-right) — music energy feel
+    for (let i = 0; i < 5; i++) {
+      const bh = 14 + Math.abs(Math.sin(elapsedSec * 3 + i * 1.3)) * 44;
+      ctx.fillStyle = `rgba(${pal.rgbA},0.85)`;
+      rr(ctx, W - 215 + i * 36, H - 42 - bh, 18, bh, 6);
+      ctx.fill();
+    }
 
     // --- karaoke subtitle: current word highlight hota hai ---
     ctx.fillStyle = "rgba(0,0,0,0.62)";
@@ -318,7 +369,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       const y = subBoxY + 68 + li * 68;
       for (const word of line) {
         if (word.globalIdx === curWord) {
-          ctx.fillStyle = ACCENT;
+          ctx.fillStyle = pal.a;
         } else if (word.globalIdx < curWord) {
           ctx.fillStyle = "#fafafa";
         } else {
@@ -328,6 +379,8 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
         x += word.w + spaceW;
       }
     });
+
+    ctx.restore(); // entrance translate khatam
 
     // --- scene transition fades: smooth cuts like pro edits ---
     const fadeIn = p < 0.1 ? 1 - p / 0.1 : 0;
