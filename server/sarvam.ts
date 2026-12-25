@@ -26,13 +26,14 @@ async function assertOk(res: Response) {
 export async function transcribeAudio(
   file: Blob,
   filename = "note.webm",
-  opts: { mode?: string; languageCode?: string } = {}
+  opts: { mode?: string; languageCode?: string; keyterms?: string[] } = {}
 ) {
   const form = new FormData();
   form.append("file", file, filename);
   form.append("model", "saaras:v4");
   form.append("mode", opts.mode ?? "codemix");
   form.append("language_code", opts.languageCode ?? "unknown");
+  if (opts.keyterms?.length) form.append("keyterms", JSON.stringify(opts.keyterms));
 
   const res = await fetch("https://api.sarvam.ai/speech-to-text", {
     method: "POST",
@@ -62,7 +63,7 @@ export async function textToSpeech(text: string, languageCode = "hi-IN") {
   return { audio: Buffer.from(data.audios[0], "base64"), requestId: data.request_id };
 }
 
-interface ChatMessage {
+export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
 }
