@@ -75,6 +75,8 @@ export default function Home() {
   const [journey, setJourney] = useState<JourneyEntry[]>([]);
   const [recap, setRecap] = useState<GenerateOutput | null>(null);
   const [recapLoading, setRecapLoading] = useState(false);
+  const [recapTotals, setRecapTotals] = useState<DaySummary["totals"] | null>(null);
+  const [reelTotals, setReelTotals] = useState<DaySummary["totals"] | null>(null);
 
   useEffect(() => {
     fetch("/api/journey")
@@ -222,6 +224,7 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error ?? "Generation fail");
       setResult(data);
       setScenes(data.scenes);
+      setReelTotals(null);
       setSelectedHook(0);
       // Din journey mein save (wahi repo+date dobara banaya to purana replace)
       const entry: JourneyEntry = {
@@ -286,6 +289,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Recap fail ho gaya");
       setRecap(data);
+      setRecapTotals(combinedSummary.totals);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Recap fail ho gaya");
     } finally {
@@ -631,7 +635,7 @@ export default function Home() {
                 <ReelPlayer
                   scenes={scenes}
                   onScenesChange={setScenes}
-                  totals={summary.totals}
+                  totals={reelTotals ?? summary.totals}
                   language={language}
                 />
               ) : (
@@ -725,6 +729,16 @@ export default function Home() {
                         </div>
                         <p className="whitespace-pre-wrap text-sm">{recap.linkedinPost}</p>
                       </div>
+                      <Button
+                        className="self-start"
+                        onClick={() => {
+                          setScenes(recap.scenes);
+                          if (recapTotals) setReelTotals(recapTotals);
+                          setStep(4);
+                        }}
+                      >
+                        Is recap se reel banao →
+                      </Button>
                     </div>
                   )}
                 </>
