@@ -100,7 +100,10 @@ export default function Home() {
   }, [step]);
 
   const canGo = (n: number) =>
-    n === 1 || n === 5 || (n <= 3 && !!summary) || (n === 4 && !!result);
+    n === 1 ||
+    n === 5 ||
+    (n <= 3 && !!summary) ||
+    (n === 4 && (!!result || scenes.length > 0));
   const sortedJourney = [...journey].sort((a, b) => a.date.localeCompare(b.date));
   const isDone = (n: number) =>
     n === 1 ? !!summary : n === 2 ? !!transcript.trim() : n === 3 ? !!result : false;
@@ -631,11 +634,14 @@ export default function Home() {
                   Voiceover suno, script badlo, export karke download karo.
                 </p>
               </div>
-              {summary && result ? (
+              {scenes.length > 0 && (reelTotals || summary) ? (
                 <ReelPlayer
                   scenes={scenes}
                   onScenesChange={setScenes}
-                  totals={reelTotals ?? summary.totals}
+                  totals={
+                    reelTotals ??
+                    summary?.totals ?? { commits: 0, filesChanged: 0, additions: 0, deletions: 0 }
+                  }
                   language={language}
                 />
               ) : (
