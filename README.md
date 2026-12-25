@@ -97,7 +97,8 @@ Browser mein [http://localhost:3000](http://localhost:3000) kholo — bas, flow 
 
 ```
 app/
-  page.tsx            Studio wizard UI (Repo → Awaaz → Posts → Reel)
+  page.tsx            Landing page
+  studio/page.tsx     Studio wizard UI (Repo → Awaaz → Posts → Reel)
   api/
     commits/route.ts   Day-wise commit fetch (IST)
     transcribe/route.ts  Saaras transcription
