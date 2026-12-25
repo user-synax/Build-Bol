@@ -8,6 +8,7 @@ import {
   type GenerateOutput,
 } from "@/server/schemas";
 import { rateLimited } from "@/server/ratelimit";
+import { withinDailyBudget } from "@/server/usage";
 
 const bodySchema = z.object({
   summary: z.object({
@@ -68,6 +69,12 @@ export async function POST(request: Request) {
   }
 
   const { summary, transcript, language } = parsed.data;
+  if (!(await withinDailyBudget("generate", ip, 20, 150))) {
+    return Response.json(
+      { error: "Aaj ka free quota khatm ho gaya hai — credits bachane ke liye limit lagi hai. Kal dobara try karo." },
+      { status: 429 }
+    );
+  }
   const messages = buildGenerateMessages(summary as CommitSummaryInput, transcript, language);
 
   try {

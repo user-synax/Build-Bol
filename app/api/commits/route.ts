@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getDayCommits, GitHubError, parseRepoUrl } from "@/server/github";
 import { rateLimited } from "@/server/ratelimit";
+import { withinDailyBudget } from "@/server/usage";
 
 const bodySchema = z.object({
   repoUrl: z.string().trim().min(1),
@@ -23,6 +24,13 @@ export async function POST(request: Request) {
     return Response.json(
       { error: "Valid public GitHub repo URL do, e.g. https://github.com/owner/repo" },
       { status: 400 }
+    );
+  }
+
+  if (!(await withinDailyBudget("commits", ip, 60, 500))) {
+    return Response.json(
+      { error: "Aaj ka free quota khatm ho gaya hai — kal dobara try karo." },
+      { status: 429 }
     );
   }
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { textToSpeech, SarvamError } from "@/server/sarvam";
 import { LANGUAGE_VALUES } from "@/server/schemas";
 import { rateLimited } from "@/server/ratelimit";
+import { withinDailyBudget } from "@/server/usage";
 
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(2500),
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
   }
 
   const voice = VOICE_BY_LANGUAGE[parsed.data.language];
+  if (!(await withinDailyBudget("voice", ip, 60, 600))) {
+    return Response.json(
+      { error: "Aaj ka free quota khatm ho gaya hai — kal dobara try karo." },
+      { status: 429 }
+    );
+  }
   try {
     const { audio } = await textToSpeech(parsed.data.text, voice.code, voice.speaker);
     return new Response(new Uint8Array(audio), {

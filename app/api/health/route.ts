@@ -1,5 +1,6 @@
 import { listEntries } from "@/server/journey";
 import { rateLimited } from "@/server/ratelimit";
+import { getGlobalUsage } from "@/server/usage";
 
 // Deploy ke baad env verify karne ke liye: /api/health kholo aur dekho sab true hai ya nahi.
 // Keys ke values kabhi expose nahi hote, sirf present hai ya nahi.
@@ -19,11 +20,13 @@ export async function GET(request: Request) {
   }
 
   const sarvamKey = !!process.env.SARVAM_API_KEY;
+  const usageToday = mongo ? await getGlobalUsage().catch(() => null) : null;
   return Response.json({
     ok: mongo && sarvamKey,
     sarvamKey,
     githubToken: !!process.env.GITHUB_TOKEN,
     mongo,
     journeyEntries,
+    usageToday,
   });
 }
