@@ -60,6 +60,7 @@ export async function textToSpeech(
       model: "bulbul:v4-flash",
       speaker,
       output_audio_codec: "wav",
+      enable_preprocessing: true,
     }),
   });
   await assertOk(res);

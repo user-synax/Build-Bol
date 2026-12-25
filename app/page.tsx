@@ -150,6 +150,8 @@ export default function Home() {
     setTimeout(() => setCopied(""), 1500);
   }
 
+  const activeStep = result ? 4 : summary && transcript.trim() ? 3 : summary ? 2 : 1;
+
   const textareaClass =
     "w-full rounded-md border border-input bg-transparent p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -163,11 +165,29 @@ export default function Home() {
         </p>
       </div>
 
+      <nav className="flex flex-wrap justify-center gap-2 text-sm">
+        {["1. Repo", "2. Awaaz", "3. Posts", "4. Reel"].map((label, i) => (
+          <span
+            key={label}
+            className={`rounded-full px-3 py-1 ${
+              i + 1 === activeStep
+                ? "bg-foreground font-medium text-background"
+                : i + 1 < activeStep
+                  ? "border border-border text-foreground"
+                  : "border border-border text-muted-foreground"
+            }`}
+          >
+            {i + 1 < activeStep ? "✓ " : ""}
+            {label}
+          </span>
+        ))}
+      </nav>
+
       {error && <p className="-my-4 text-destructive">{error}</p>}
 
       {/* Step 1: commits */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-4">
-        <h2 className="font-display text-lg font-semibold">1. Repo aur din</h2>
+      <section className="flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border border-border bg-card/40 p-5">
+        <h2 className="font-display text-lg font-semibold">1. Apni repo aur date</h2>
         <form onSubmit={fetchCommits} className="flex w-full flex-wrap gap-2">
           <Input
             className="min-w-56 flex-1"
@@ -184,10 +204,11 @@ export default function Home() {
 
         {summary && (
           <div className="w-full">
-            <p className="mb-3 font-mono text-sm text-muted-foreground">
-              {summary.repo} · {summary.date} · {summary.totals.commits} commits ·{" "}
-              {summary.totals.filesChanged} files · +{summary.totals.additions} −
-              {summary.totals.deletions} lines
+            <p className="mb-3 text-sm text-muted-foreground">
+              {summary.date} ko <span className="font-mono text-foreground">{summary.repo}</span>{" "}
+              mein {summary.totals.commits} commits mile — {summary.totals.filesChanged} files
+              badli, +{summary.totals.additions} lines judin, −{summary.totals.deletions} lines
+              hatai gayin.
             </p>
             {summary.commits.length === 0 ? (
               <p className="text-muted-foreground">Is din koi commit nahi mila.</p>
@@ -205,13 +226,16 @@ export default function Home() {
                       · +{c.additions} −{c.deletions}
                     </p>
                     {c.files.length > 0 && (
-                      <ul className="mt-1 font-mono text-xs text-muted-foreground">
-                        {c.files.map((f) => (
-                          <li key={f.filename}>
-                            {f.filename} (+{f.additions} −{f.deletions})
-                          </li>
-                        ))}
-                      </ul>
+                      <details className="mt-1 text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">Files dekho ({c.files.length})</summary>
+                        <ul className="mt-1 font-mono">
+                          {c.files.map((f) => (
+                            <li key={f.filename}>
+                              {f.filename} (+{f.additions} −{f.deletions})
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
                     )}
                   </li>
                 ))}
@@ -222,8 +246,8 @@ export default function Home() {
       </section>
 
       {/* Step 2: voice note */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-3">
-        <h2 className="font-display text-lg font-semibold">2. Voice note (30 sec tak)</h2>
+      <section className="flex w-full max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-card/40 p-5">
+        <h2 className="font-display text-lg font-semibold">2. Apni awaaz mein batao (30 sec)</h2>
         {recording ? (
           <Button variant="destructive" onClick={stopRecording}>
             Stop karo ({seconds}s / {MAX_SECONDS}s)
@@ -242,8 +266,8 @@ export default function Home() {
       </section>
 
       {/* Step 3: transcript + language + generate */}
-      <section className="flex w-full max-w-xl flex-col items-center gap-3">
-        <h2 className="font-display text-lg font-semibold">3. Transcript check karo</h2>
+      <section className="flex w-full max-w-xl flex-col items-center gap-3 rounded-2xl border border-border bg-card/40 p-5">
+        <h2 className="font-display text-lg font-semibold">3. Posts banao</h2>
         <textarea
           className={textareaClass}
           rows={3}

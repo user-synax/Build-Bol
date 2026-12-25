@@ -22,6 +22,21 @@ const MIME_CANDIDATES = [
   "video/webm;codecs=vp8,opus",
   "video/webm",
 ];
+const ACCENT = "#fbbf24";
+const ACCENT2 = "#f472b6";
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const easeOut = (n: number) => 1 - Math.pow(1 - clamp01(n), 3);
+
+function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
@@ -65,7 +80,6 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [exportInfo, setExportInfo] = useState("");
 
-  // Generate naya aaye to durations reset (manual scenes edit par estimate re-measure nahi hota)
   useEffect(() => {
     durationsRef.current = scenes.map((s) => s.durationMs / 1000);
     setDurations(durationsRef.current);
@@ -74,7 +88,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
     setExportUrl(null);
     stopPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scenes.length]);
+  }, [scenes]);
 
   const totalSec = durations.reduce((a, b) => a + b, 0);
 
@@ -98,83 +112,191 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
     const scene = scenes[idx];
     if (!scene) return;
     const dur = durationsRef.current[idx] || 1;
-    const progress = Math.min(local / dur, 1);
+    const p = clamp01(local / dur);
 
-    // background
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#0a0a0b");
-    grad.addColorStop(1, "#18181b");
-    ctx.fillStyle = grad;
+    // --- background: dark + moving accent glows ---
+    ctx.fillStyle = "#09090b";
     ctx.fillRect(0, 0, W, H);
+    const glow = (x: number, y: number, r: number, color: string) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    glow(240 + Math.sin(elapsedSec * 0.6) * 60, 420, 520, "rgba(167,139,250,0.20)");
+    glow(860, 1450 + Math.cos(elapsedSec * 0.45) * 70, 560, "rgba(251,191,36,0.14)");
 
-    ctx.textAlign = "center";
+    // --- story-style segmented progress bars (top) ---
+    const barY = 44;
+    const totalBarW = W - 120;
+    const gap = 14;
+    const segW = (totalBarW - gap * (scenes.length - 1)) / Math.max(scenes.length, 1);
+    scenes.forEach((_, i) => {
+      const x = 60 + i * (segW + gap);
+      const fill = i < idx ? 1 : i === idx ? p : 0;
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      rr(ctx, x, barY, segW, 10, 5);
+      ctx.fill();
+      if (fill > 0) {
+        ctx.fillStyle = "#fafafa";
+        rr(ctx, x, barY, segW * fill, 10, 5);
+        ctx.fill();
+      }
+    });
 
+    // --- ghost scene number ---
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.font = '700 380px "Space Grotesk", sans-serif';
+    ctx.fillText(String(idx + 1).padStart(2, "0"), W - 30, 480);
+    ctx.textAlign = "left";
+
+    // --- karaoke subtitle layout (words with positions) ---
+    ctx.font = '600 48px "Space Grotesk", sans-serif';
+    const words = scene.voiceText.split(/\s+/).filter(Boolean);
+    const spaceW = ctx.measureText(" ").width;
+    const maxLineW = W - 300;
+    const wordLines: { text: string; w: number; globalIdx: number }[][] = [[]];
+    let lineW = 0;
+    words.forEach((word, wi) => {
+      const w = ctx.measureText(word).width;
+      if (lineW > 0 && lineW + spaceW + w > maxLineW) {
+        wordLines.push([]);
+        lineW = 0;
+      }
+      lineW += (lineW ? spaceW : 0) + w;
+      wordLines[wordLines.length - 1].push({ text: word, w, globalIdx: wi });
+    });
+    const visibleLines = wordLines.slice(0, 3);
+    const subBoxH = visibleLines.length * 68 + 44;
+    const subBoxY = H - 110 - subBoxH;
+    const curWord = Math.min(words.length - 1, Math.floor(p * words.length));
+
+    // --- scene visuals ---
     if (scene.visual === "screenshot" && imagesRef.current.length > 0) {
-      const shotCount = scenes.slice(0, idx + 1).filter((s) => s.visual === "screenshot").length - 1;
+      const shotCount =
+        scenes.slice(0, idx + 1).filter((s) => s.visual === "screenshot").length - 1;
       const img = imagesRef.current[Math.min(shotCount, imagesRef.current.length - 1)];
       if (img) {
-        const scale = Math.max(W / img.width, H / img.height);
+        // Ken Burns: slow zoom + pan
+        const base = Math.max(W / img.width, H / img.height);
+        const scale = base * (1 + 0.09 * p);
         const dw = img.width * scale;
         const dh = img.height * scale;
-        ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
-        const shade = ctx.createLinearGradient(0, H - 620, 0, H);
-        shade.addColorStop(0, "rgba(0,0,0,0)");
-        shade.addColorStop(1, "rgba(0,0,0,0.85)");
-        ctx.fillStyle = shade;
-        ctx.fillRect(0, H - 620, W, 620);
+        ctx.save();
+        rr(ctx, 0, 0, W, H, 0);
+        ctx.clip();
+        ctx.drawImage(img, (W - dw) / 2 - 30 * p, (H - dh) / 2, dw, dh);
+        ctx.restore();
       }
-    }
-
-    // watermark
-    ctx.fillStyle = "rgba(250,250,250,0.55)";
-    ctx.font = '600 40px "Space Grotesk", sans-serif';
-    ctx.fillText("BuildBol", W / 2, 140);
-
-    if (scene.visual === "title") {
+      const shade = ctx.createLinearGradient(0, H - 720, 0, H);
+      shade.addColorStop(0, "rgba(0,0,0,0)");
+      shade.addColorStop(1, "rgba(0,0,0,0.88)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, H - 720, W, 720);
       ctx.fillStyle = "#fafafa";
-      ctx.font = '700 110px "Space Grotesk", sans-serif';
-      const lines = wrapText(ctx, scene.caption, W - 240);
-      lines.forEach((l, i) => ctx.fillText(l, W / 2, 820 + i * 140));
-    } else if (scene.visual === "stat" || scene.visual === "screenshot") {
-      const stats: [string, string, string][] = [
-        [String(totals.commits), "commits", "#fafafa"],
-        [String(totals.filesChanged), "files changed", "#fafafa"],
-        [`+${totals.additions}`, "lines added", "#4ade80"],
-        [`−${totals.deletions}`, "lines removed", "#f87171"],
-      ];
-      stats.forEach(([value, label, color], i) => {
-        const y = 560 + i * 250;
-        ctx.fillStyle = color;
-        ctx.font = '700 120px "Geist Mono", monospace';
-        ctx.fillText(value, W / 2, y);
-        ctx.fillStyle = "#a1a1aa";
-        ctx.font = '500 44px "Space Grotesk", sans-serif';
-        ctx.fillText(label, W / 2, y + 64);
+      ctx.font = '700 78px "Space Grotesk", sans-serif';
+      const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 2);
+      lines.forEach((l, i) => ctx.fillText(l, 90, subBoxY - 70 - (lines.length - 1 - i) * 96));
+    } else if (scene.visual === "stat") {
+      ctx.fillStyle = "#fafafa";
+      ctx.font = '700 80px "Space Grotesk", sans-serif';
+      const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 2);
+      lines.forEach((l, i) => {
+        const lp = easeOut((p - i * 0.1) / 0.5);
+        ctx.globalAlpha = lp;
+        ctx.fillText(l, 90, 250 + i * 100 + (1 - lp) * 50);
       });
-      ctx.fillStyle = "#fafafa";
-      ctx.font = '700 72px "Space Grotesk", sans-serif';
-      const lines = wrapText(ctx, scene.caption, W - 200);
-      lines.forEach((l, i) => ctx.fillText(l, W / 2, 1580 + i * 92));
+      ctx.globalAlpha = 1;
+
+      const stats: [number, string, string, string][] = [
+        [totals.commits, "commits", "", "#fafafa"],
+        [totals.filesChanged, "files changed", "", "#fafafa"],
+        [totals.additions, "lines added", "+", "#4ade80"],
+        [totals.deletions, "lines removed", "−", "#f87171"],
+      ];
+      const cardW = 430;
+      const cardH = 300;
+      const gapX = 40;
+      const startX = (W - (cardW * 2 + gapX)) / 2;
+      const startY = 520;
+      stats.forEach(([value, label, prefix, color], i) => {
+        const cx = startX + (i % 2) * (cardW + gapX);
+        const cy = startY + Math.floor(i / 2) * (cardH + 44);
+        const lp = easeOut((p - i * 0.12) / 0.55);
+        ctx.save();
+        ctx.globalAlpha = lp;
+        ctx.translate(0, (1 - lp) * 60);
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        rr(ctx, cx, cy, cardW, cardH, 36);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.14)";
+        ctx.lineWidth = 2;
+        rr(ctx, cx, cy, cardW, cardH, 36);
+        ctx.stroke();
+        const shown = Math.round(value * easeOut((p - i * 0.12) / 0.7));
+        ctx.fillStyle = color;
+        ctx.font = '700 92px "Geist Mono", monospace';
+        ctx.textAlign = "center";
+        ctx.fillText(`${prefix}${shown.toLocaleString("en-IN")}`, cx + cardW / 2, cy + 155);
+        ctx.fillStyle = "#a1a1aa";
+        ctx.font = '500 40px "Space Grotesk", sans-serif';
+        ctx.fillText(label, cx + cardW / 2, cy + 225);
+        ctx.textAlign = "left";
+        ctx.restore();
+      });
+    } else {
+      // title scene: kinetic staggered lines + animated accent bar
+      ctx.font = '700 124px "Space Grotesk", sans-serif';
+      const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 4);
+      lines.forEach((l, i) => {
+        const lp = easeOut((p - i * 0.14) / 0.45);
+        ctx.save();
+        ctx.globalAlpha = lp;
+        ctx.fillStyle = "#fafafa";
+        ctx.fillText(l, 90, 780 + i * 152 + (1 - lp) * 80);
+        ctx.restore();
+      });
+      const grad = ctx.createLinearGradient(90, 0, 90 + 520, 0);
+      grad.addColorStop(0, ACCENT);
+      grad.addColorStop(1, ACCENT2);
+      ctx.fillStyle = grad;
+      rr(ctx, 90, 780 + lines.length * 152 + 10, 520 * easeOut(p / 0.7), 18, 9);
+      ctx.fill();
     }
 
-    // subtitle (voiceText)
-    ctx.font = '500 46px "Space Grotesk", sans-serif';
-    const subLines = wrapText(ctx, scene.voiceText, W - 220).slice(0, 3);
-    const subH = subLines.length * 62 + 36;
-    ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillRect(60, H - 230 - subH, W - 120, subH);
-    ctx.fillStyle = "#e4e4e7";
-    subLines.forEach((l, i) => ctx.fillText(l, W / 2, H - 230 - subH + 62 + i * 62));
+    // --- BuildBol watermark ---
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(250,250,250,0.75)";
+    ctx.font = '700 42px "Space Grotesk", sans-serif';
+    ctx.fillText("BuildBol", 60, H - 42);
 
-    // global progress
-    const total = durationsRef.current.reduce((a, b) => a + b, 0) || 1;
-    ctx.fillStyle = "#27272a";
-    ctx.fillRect(0, H - 16, W, 16);
-    ctx.fillStyle = "#fafafa";
-    ctx.fillRect(0, H - 16, W * Math.min(elapsedSec / total, 1), 16);
-
-    // scene progress (unused var guard for future per-scene bar)
-    void progress;
+    // --- karaoke subtitle: current word highlight hota hai ---
+    ctx.fillStyle = "rgba(0,0,0,0.62)";
+    rr(ctx, 60, subBoxY, W - 120, subBoxH, 28);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 2;
+    rr(ctx, 60, subBoxY, W - 120, subBoxH, 28);
+    ctx.stroke();
+    ctx.font = '600 48px "Space Grotesk", sans-serif';
+    visibleLines.forEach((line, li) => {
+      const lineTotalW = line.reduce((a, w) => a + w.w, 0) + spaceW * (line.length - 1);
+      let x = (W - lineTotalW) / 2;
+      const y = subBoxY + 68 + li * 68;
+      for (const word of line) {
+        if (word.globalIdx === curWord) {
+          ctx.fillStyle = ACCENT;
+        } else if (word.globalIdx < curWord) {
+          ctx.fillStyle = "#fafafa";
+        } else {
+          ctx.fillStyle = "rgba(250,250,250,0.45)";
+        }
+        ctx.fillText(word.text, x, y);
+        x += word.w + spaceW;
+      }
+    });
   }
 
   useEffect(() => {
@@ -345,31 +467,30 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
 
   return (
     <div className="flex flex-wrap items-start justify-center gap-6">
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex w-72 flex-col items-center gap-3">
         <canvas ref={canvasRef} width={W} height={H} className="h-auto w-64 rounded-lg border border-border" />
-        <p className="font-mono text-xs text-muted-foreground">
-          {scenes.length} scenes · ~{totalSec.toFixed(1)}s
-        </p>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-col gap-2 self-stretch">
           <Button onClick={makeVoiceovers} disabled={makingVoice || exporting}>
             {makingVoice ? "Voiceover ban raha…" : "Voiceover banao"}
           </Button>
-          {playing ? (
-            <Button variant="outline" onClick={() => { stopPreview(); drawAt(0); }}>
-              Roko
+          <div className="flex gap-2">
+            {playing ? (
+              <Button className="flex-1" variant="outline" onClick={() => { stopPreview(); drawAt(0); }}>
+                Roko
+              </Button>
+            ) : (
+              <Button className="flex-1" variant="outline" onClick={() => playFrom(0)} disabled={!voiceUrls.length || exporting}>
+                Preview
+              </Button>
+            )}
+            <Button className="flex-1" onClick={exportReel} disabled={exporting || makingVoice}>
+              {exporting ? "Export ho raha…" : "Export karo"}
             </Button>
-          ) : (
-            <Button variant="outline" onClick={() => playFrom(0)} disabled={!voiceUrls.length || exporting}>
-              Preview chalao
-            </Button>
-          )}
-          <Button onClick={exportReel} disabled={exporting || makingVoice}>
-            {exporting ? "Export ho raha…" : "Reel export karo"}
-          </Button>
+          </div>
         </div>
-        {status && <p className="max-w-64 text-center text-sm text-muted-foreground">{status}</p>}
+        {status && <p className="text-center text-sm text-muted-foreground">{status}</p>}
 
-        <label className="text-sm text-muted-foreground">
+        <label className="self-start text-sm text-muted-foreground">
           Screenshots (max 3, optional)
           <input
             type="file"
@@ -380,7 +501,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
           />
         </label>
         {shots.length > 0 && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 self-start">
             {shots.map((src, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={i} src={src} alt="" className="h-16 w-10 rounded object-cover" />
@@ -402,31 +523,35 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
         )}
       </div>
 
-      <div className="flex w-full max-w-sm flex-col gap-3">
-        <h3 className="font-display font-semibold">Reel script (edit kar sakte ho)</h3>
-        {scenes.map((s, i) => (
-          <div key={i} className="rounded-md border border-border p-3">
-            <p className="mb-2 font-mono text-xs text-muted-foreground">
-              Scene {i + 1} · {s.visual} · ~{durations[i]?.toFixed(1)}s
-            </p>
-            <input
-              className={textareaClass + " mb-2"}
-              value={s.caption}
-              onChange={(e) => updateScene(i, { caption: e.target.value })}
-              placeholder="Caption"
-            />
-            <textarea
-              className={textareaClass}
-              rows={2}
-              value={s.voiceText}
-              onChange={(e) => updateScene(i, { voiceText: e.target.value })}
-            />
-          </div>
-        ))}
-        <p className="text-xs text-muted-foreground">
-          Script badalne par dobara "Voiceover banao" dabana hoga.
-        </p>
-      </div>
+      <details className="w-full max-w-sm rounded-md border border-border p-3">
+        <summary className="cursor-pointer font-display font-semibold">
+          Reel script badlo ({scenes.length} scenes · ~{totalSec.toFixed(1)}s)
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
+          {scenes.map((s, i) => (
+            <div key={i} className="rounded-md border border-border p-3">
+              <p className="mb-2 font-mono text-xs text-muted-foreground">
+                Scene {i + 1} · {s.visual} · ~{durations[i]?.toFixed(1)}s
+              </p>
+              <input
+                className={textareaClass + " mb-2"}
+                value={s.caption}
+                onChange={(e) => updateScene(i, { caption: e.target.value })}
+                placeholder="Caption"
+              />
+              <textarea
+                className={textareaClass}
+                rows={2}
+                value={s.voiceText}
+                onChange={(e) => updateScene(i, { voiceText: e.target.value })}
+              />
+            </div>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            Script badalne par dobara "Voiceover banao" dabana hoga.
+          </p>
+        </div>
+      </details>
     </div>
   );
 }

@@ -33,6 +33,8 @@ export function buildGenerateMessages(
         "xPost: 280 characters ke andar, line breaks \n use kar sakta hai, 2-3 hashtags end mein.",
         "linkedinPost: 100-160 words, ready-to-publish format, line breaks ke saath.",
         "scenes: total ~30 seconds ki reel ke liye 4-6 scenes. Pehla scene visual title, beech mein stat/screenshot, last scene closing. voiceText total mila kar ~75 words.",
+        "voiceText ki script output language se alag hai: hinglish mein Hindi words Devanagari mein aur English/proper nouns (jaise landing page, commits, BuildBol) Latin mein likh — Bulbul TTS sirf tab sahi pronounce karta hai. hindi mein voiceText pura Devanagari, english mein pura English. Captions aur posts output language ki script mein hi rahenge.",
+        "voiceText example dhyaan se padh: GALAT: 'Aaj maine landing page update kiya hai' (Hindi Roman mein = galat). SAHI: 'आज मैंने landing page update किया है।' Matlab Hindi ke saare shabd Devanagari aksharon mein (आज, मैंने, किया, है, और, नए), sirf English/proper nouns Latin mein (landing page, sections, commits, BuildBol, FAQ). voiceText mein ek bhi Hindi shabd Roman mein nahi hona chahiye.",
       ].join("\n"),
     },
     {
