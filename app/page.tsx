@@ -18,6 +18,28 @@ const STEPS = [
   { n: 4, label: "Reel", desc: "Voiceover aur export" },
 ] as const;
 
+// Mic/upload bina chal sake iske liye commits se hi voice-note jaisa text.
+// Ye sirf editable starting point hai — asal posts iske baad LLM se bante hain.
+function transcriptFromCommits(summary: DaySummary): string {
+  const name = summary.repo.split("/")[1] ?? summary.repo;
+  if (summary.commits.length === 0) {
+    return `Aaj maine ${name} mein koi commit nahi kiya. Bas yahi tha aaj ka update.`;
+  }
+  const titles = summary.commits
+    .map((c) => c.message.split("\n")[0].trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const extra =
+    summary.commits.length > 8 ? `, aur ${summary.commits.length - 8} commits aur hue` : "";
+  const n = summary.commits.length;
+  return [
+    `Aaj maine ${name} mein kaam kiya.`,
+    `Total ${n} commit${n === 1 ? " hua" : "s hue"} — ${titles.join(", ")}${extra}.`,
+    `${summary.totals.filesChanged} files change hui, ${summary.totals.additions} lines add hui aur ${summary.totals.deletions} lines remove hui.`,
+    "Bas yahi tha aaj ka update.",
+  ].join(" ");
+}
+
 export default function Home() {
   const [step, setStep] = useState(1);
 
@@ -381,9 +403,22 @@ export default function Home() {
                 </div>
               )}
 
-              <Button variant="ghost" className="self-start" onClick={() => setStep(3)}>
-                Mic nahi hai, seedha text likhunga →
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (summary) {
+                      setTranscript(transcriptFromCommits(summary));
+                      setStep(3);
+                    }
+                  }}
+                >
+                  Mic/upload nahi? Commits se text banao
+                </Button>
+                <Button variant="ghost" onClick={() => setStep(3)}>
+                  Seedha text likhunga →
+                </Button>
+              </div>
             </section>
           )}
 
