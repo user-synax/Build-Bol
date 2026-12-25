@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ReelPlayer from "@/components/ReelPlayer";
 import type { DaySummary } from "@/server/github";
 import { LANGUAGE_VALUES, type GenerateOutput, type OutputLanguage } from "@/server/schemas";
 
@@ -33,6 +34,7 @@ export default function Home() {
   const [language, setLanguage] = useState<OutputLanguage>("hinglish");
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<GenerateOutput | null>(null);
+  const [scenes, setScenes] = useState<GenerateOutput["scenes"]>([]);
   const [selectedHook, setSelectedHook] = useState(0);
   const [copied, setCopied] = useState("");
 
@@ -133,6 +135,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Generation fail");
       setResult(data);
+      setScenes(data.scenes);
       setSelectedHook(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation fail");
@@ -271,7 +274,7 @@ export default function Home() {
 
       {/* Step 4: result */}
       {result && (
-        <section className="flex w-full max-w-xl flex-col gap-6">
+        <section className="flex w-full max-w-4xl flex-col gap-6">
           <div>
             <h3 className="mb-2 font-display font-semibold">Hook choose karo</h3>
             <div className="flex flex-col gap-2">
@@ -314,18 +317,15 @@ export default function Home() {
           </div>
 
           <div>
-            <h3 className="mb-2 font-display font-semibold">Reel scenes (Day-3 par voiceover lagega)</h3>
-            <ul className="flex flex-col gap-2">
-              {result.scenes.map((s, i) => (
-                <li key={i} className="rounded-md border border-border p-3 text-sm">
-                  <p className="font-medium">{s.caption}</p>
-                  <p className="text-muted-foreground">{s.voiceText}</p>
-                  <p className="mt-1 font-mono text-xs text-muted-foreground">
-                    {s.visual} · ~{(s.durationMs / 1000).toFixed(1)}s
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <h3 className="mb-2 font-display font-semibold">4. Reel banao</h3>
+            {summary && (
+              <ReelPlayer
+                scenes={scenes}
+                onScenesChange={setScenes}
+                totals={summary.totals}
+                language={language}
+              />
+            )}
           </div>
         </section>
       )}

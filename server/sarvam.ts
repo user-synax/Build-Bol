@@ -46,7 +46,11 @@ export async function transcribeAudio(
 }
 
 // Bulbul v4-flash — text se WAV audio bytes. Default speaker Hinglish (enhi) persona hai.
-export async function textToSpeech(text: string, languageCode = "hi-IN") {
+export async function textToSpeech(
+  text: string,
+  languageCode = "hi-IN",
+  speaker = "shubh_enhi_ads"
+) {
   const res = await fetch("https://api.sarvam.ai/text-to-speech", {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
@@ -54,7 +58,7 @@ export async function textToSpeech(text: string, languageCode = "hi-IN") {
       text,
       language_code: languageCode,
       model: "bulbul:v4-flash",
-      speaker: "shubh_enhi_ads",
+      speaker,
       output_audio_codec: "wav",
     }),
   });
