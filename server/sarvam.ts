@@ -61,7 +61,7 @@ export async function textToSpeech(
       speaker,
       output_audio_codec: "wav",
       speech_sample_rate: 48000,
-      pace: 1.05,
+      pace: 0.85,
       enable_preprocessing: true,
     }),
   });

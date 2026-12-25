@@ -34,14 +34,14 @@ const bodySchema = z.object({
   language: z.enum(LANGUAGE_VALUES),
 });
 
-// Scene duration voiceText ke words se estimate (~420ms/word ≈ normal speaking pace).
+// Scene duration voiceText ke words se estimate (~300ms/word ≈ Bulbul pace 0.92).
 // Asli duration Day-3 par Bulbul audio se sync hogi.
 function withEstimatedDurations(out: GenerateOutput): GenerateOutput {
   return {
     ...out,
     scenes: out.scenes.map((s) => ({
       ...s,
-      durationMs: Math.max(2000, s.voiceText.trim().split(/\s+/).length * 420),
+      durationMs: Math.max(2000, s.voiceText.trim().split(/\s+/).length * 300),
     })),
   };
 }
