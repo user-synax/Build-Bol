@@ -77,6 +77,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState("");
   const [shots, setShots] = useState<string[]>([]);
+  const [musicFile, setMusicFile] = useState<File | null>(null);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [exportInfo, setExportInfo] = useState("");
 
@@ -404,6 +405,15 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       }
       const total = buffers.reduce((a, b) => a + b.duration, 0);
 
+      let musicBuffer: AudioBuffer | null = null;
+      if (musicFile) {
+        try {
+          musicBuffer = await audioCtx.decodeAudioData(await musicFile.arrayBuffer());
+        } catch {
+          musicBuffer = null;
+        }
+      }
+
       const canvasStream = canvas.captureStream(CAPTURE_FPS);
       const stream = new MediaStream([
         ...canvasStream.getVideoTracks(),
@@ -422,6 +432,18 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       recorder.start(200);
       tick();
       let when = audioCtx.currentTime + 0.15;
+      if (musicBuffer) {
+        const ms = audioCtx.createBufferSource();
+        ms.buffer = musicBuffer;
+        ms.loop = true;
+        const mg = audioCtx.createGain();
+        mg.gain.value = 0.12;
+        ms.connect(mg);
+        mg.connect(audioDest);
+        mg.connect(audioCtx.destination);
+        ms.start(when);
+        ms.stop(when + total + 0.3);
+      }
       for (const buf of buffers) {
         const src = audioCtx.createBufferSource();
         src.buffer = buf;
@@ -514,6 +536,21 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
             ))}
           </div>
         )}
+
+        <label className="self-start text-sm text-muted-foreground">
+          Background music (optional)
+          <input
+            type="file"
+            accept="audio/*"
+            className="mt-1 block text-xs"
+            onChange={(e) => setMusicFile(e.target.files?.[0] ?? null)}
+          />
+          <span className="mt-1 block text-xs">
+            {musicFile
+              ? `${musicFile.name} — export mein halki awaaz mein loop hoga`
+              : "Koi bhi mp3/wav chalega · preview mein nahi sunega, sirf exported reel mein"}
+          </span>
+        </label>
 
         {exportUrl && (
           <div className="flex flex-col items-center gap-2">
