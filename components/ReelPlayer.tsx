@@ -211,7 +211,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       ctx.font = '700 80px "Space Grotesk", sans-serif';
       const lines = wrapText(ctx, scene.caption, W - 180).slice(0, 2);
       lines.forEach((l, i) => {
-        const lp = easeOut((p - i * 0.1) / 0.5);
+        const lp = easeOut((p - i * 0.06) / 0.45);
         ctx.globalAlpha = lp;
         ctx.fillText(l, 90, 250 + i * 100 + (1 - lp) * 50);
       });
@@ -225,7 +225,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
         [totals.deletions, "Lines removed", "−"],
       ];
       stats.forEach(([value, label, prefix], i) => {
-        const lp = easeOut((p - i * 0.12) / 0.55);
+        const lp = easeOut((p - i * 0.07) / 0.5);
         const y = 640 + i * 235;
         ctx.save();
         ctx.globalAlpha = lp;
@@ -235,7 +235,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
         ctx.fillStyle = "#a1a1aa";
         ctx.font = '500 32px "Geist Mono", monospace';
         ctx.fillText(label.toUpperCase(), 80, y);
-        const shown = Math.round(value * easeOut((p - i * 0.12) / 0.7));
+        const shown = Math.round(value * easeOut((p - i * 0.07) / 0.6));
         ctx.fillStyle = "#f5f5f4";
         ctx.font = '700 108px "Geist Mono", monospace';
         ctx.textAlign = "right";
@@ -250,8 +250,14 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       const titleGrad = ctx.createLinearGradient(90, 0, W - 90, 0);
       titleGrad.addColorStop(0, "#fafafa");
       titleGrad.addColorStop(1, "#a1a1aa");
+      // slow push-in zoom — title scene ko cinematic feel deta hai
+      ctx.save();
+      ctx.translate(W / 2, 900);
+      const zoom = 1 + 0.035 * p;
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W / 2, -900);
       lines.forEach((l, i) => {
-        const lp = easeOut((p - i * 0.14) / 0.45);
+        const lp = easeOut((p - i * 0.08) / 0.4);
         ctx.save();
         ctx.globalAlpha = lp;
         ctx.fillStyle = titleGrad;
@@ -262,8 +268,9 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       grad.addColorStop(0, ACCENT);
       grad.addColorStop(1, "#fde68a");
       ctx.fillStyle = grad;
-      rr(ctx, 90, 780 + lines.length * 152 + 10, 520 * easeOut(p / 0.7), 18, 9);
+      rr(ctx, 90, 780 + lines.length * 152 + 10, 520 * easeOut(p / 0.5), 18, 9);
       ctx.fill();
+      ctx.restore(); // push-in zoom khatam
     }
 
     // --- BuildBol watermark ---
@@ -297,8 +304,8 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
     ctx.restore(); // entrance translate khatam
 
     // --- scene transition fades: smooth cuts like pro edits ---
-    const fadeIn = p < 0.1 ? 1 - p / 0.1 : 0;
-    const fadeOut = p > 0.9 ? (p - 0.9) / 0.1 : 0;
+    const fadeIn = p < 0.06 ? 1 - p / 0.06 : 0;
+    const fadeOut = p > 0.94 ? (p - 0.94) / 0.06 : 0;
     const fadeAlpha = Math.max(fadeIn, fadeOut) * 0.85;
     if (fadeAlpha > 0) {
       ctx.fillStyle = `rgba(0,0,0,${fadeAlpha})`;
