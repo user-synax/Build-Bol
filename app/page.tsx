@@ -42,6 +42,14 @@ function transcriptFromCommits(summary: DaySummary): string {
   ].join(" ");
 }
 
+type UsageInfo = Record<string, { used: number; limit: number }>;
+const USAGE_ORDER: { key: string; label: string }[] = [
+  { key: "generate", label: "Posts" },
+  { key: "transcribe", label: "Text banao" },
+  { key: "voice", label: "Voiceover" },
+  { key: "commits", label: "Commits" },
+];
+
 export default function Home() {
   const [step, setStep] = useState(1);
 
@@ -77,8 +85,10 @@ export default function Home() {
   const [recapLoading, setRecapLoading] = useState(false);
   const [recapTotals, setRecapTotals] = useState<DaySummary["totals"] | null>(null);
   const [reelTotals, setReelTotals] = useState<DaySummary["totals"] | null>(null);
+  const [usage, setUsage] = useState<UsageInfo | null>(null);
 
   useEffect(() => {
+    loadUsage();
     fetch("/api/journey")
       .then((r) => r.json())
       .then((data) => {
@@ -98,6 +108,14 @@ export default function Home() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
+
+  async function loadUsage() {
+    try {
+      const res = await fetch("/api/usage");
+      const data = await res.json();
+      if (data.usage) setUsage(data.usage);
+    } catch {}
+  }
 
   const canGo = (n: number) =>
     n === 1 ||
@@ -122,6 +140,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Kuch gadbad hui");
       setSummary(data);
+      loadUsage();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kuch gadbad hui");
     } finally {
@@ -204,6 +223,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Transcription fail");
       setTranscript(data.transcript);
+      loadUsage();
       setStep(3);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Transcription fail");
@@ -229,6 +249,7 @@ export default function Home() {
       setScenes(data.scenes);
       setReelTotals(null);
       setSelectedHook(0);
+      loadUsage();
       // Din journey mein save (wahi repo+date dobara banaya to purana replace)
       const entry: JourneyEntry = {
         id: `${summary.repo}-${summary.date}`,
@@ -417,6 +438,23 @@ export default function Home() {
               style={{ width: `${(Math.min(step, 4) / 4) * 100}%` }}
             />
           </div>
+
+          {usage && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span>Aaj ka istemal:</span>
+              {USAGE_ORDER.filter(({ key }) => usage[key]).map(({ key, label }) => {
+                const u = usage[key];
+                return (
+                  <span
+                    key={key}
+                    className={u.used / u.limit >= 0.8 ? "font-medium text-amber-400" : undefined}
+                  >
+                    {label} {u.used}/{u.limit}
+                  </span>
+                );
+              })}
+            </p>
+          )}
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -686,6 +724,7 @@ export default function Home() {
                     summary?.totals ?? { commits: 0, filesChanged: 0, additions: 0, deletions: 0 }
                   }
                   language={language}
+                  onUsageChange={loadUsage}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">

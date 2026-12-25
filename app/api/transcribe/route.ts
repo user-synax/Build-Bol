@@ -1,6 +1,6 @@
 import { transcribeAudio, SarvamError } from "@/server/sarvam";
 import { rateLimited } from "@/server/ratelimit";
-import { withinDailyBudget } from "@/server/usage";
+import { DAILY_LIMITS, withinDailyBudget } from "@/server/usage";
 
 // Max 30s audio (Saaras REST limit) — recorder UI bhi 30s par rokta hai.
 export async function POST(request: Request) {
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Audio file bhejo (field name: file)" }, { status: 400 });
   }
 
-  if (!(await withinDailyBudget("transcribe", ip, 30, 300))) {
+  if (!(await withinDailyBudget("transcribe", ip, DAILY_LIMITS.transcribe.perIp, DAILY_LIMITS.transcribe.global))) {
     return Response.json(
       { error: "Aaj ka free quota khatm ho gaya hai — kal dobara try karo." },
       { status: 429 }

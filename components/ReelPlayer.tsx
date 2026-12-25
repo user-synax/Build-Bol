@@ -60,9 +60,10 @@ interface ReelPlayerProps {
   onScenesChange: (scenes: Scene[]) => void;
   totals: Totals;
   language: OutputLanguage;
+  onUsageChange?: () => void;
 }
 
-export default function ReelPlayer({ scenes, onScenesChange, totals, language }: ReelPlayerProps) {
+export default function ReelPlayer({ scenes, onScenesChange, totals, language, onUsageChange }: ReelPlayerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const blobsRef = useRef<Map<number, Blob>>(new Map());
   const durationsRef = useRef<number[]>(scenes.map((s) => s.durationMs / 1000));
@@ -346,6 +347,7 @@ export default function ReelPlayer({ scenes, onScenesChange, totals, language }:
       setDurations(durs);
       setVoiceUrls(urls);
       setStatus(`Voiceover ready · total ${(durs.reduce((a, b) => a + b, 0) / 1000).toFixed(1)}s`);
+      onUsageChange?.();
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Voiceover fail ho gaya");
     } finally {

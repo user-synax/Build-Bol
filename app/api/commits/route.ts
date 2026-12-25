@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getDayCommits, GitHubError, parseRepoUrl } from "@/server/github";
 import { rateLimited } from "@/server/ratelimit";
-import { withinDailyBudget } from "@/server/usage";
+import { DAILY_LIMITS, withinDailyBudget } from "@/server/usage";
 
 const bodySchema = z.object({
   repoUrl: z.string().trim().min(1),
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!(await withinDailyBudget("commits", ip, 60, 500))) {
+  if (!(await withinDailyBudget("commits", ip, DAILY_LIMITS.commits.perIp, DAILY_LIMITS.commits.global))) {
     return Response.json(
       { error: "Aaj ka free quota khatm ho gaya hai — kal dobara try karo." },
       { status: 429 }

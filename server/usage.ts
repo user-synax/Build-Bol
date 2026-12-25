@@ -60,6 +60,32 @@ export async function withinDailyBudget(
   }
 }
 
+// Route-wise daily limits — ek hi jagah define, routes aur usage API dono yahi use karte hain.
+export const DAILY_LIMITS = {
+  commits: { perIp: 60, global: 500 },
+  transcribe: { perIp: 30, global: 300 },
+  generate: { perIp: 20, global: 150 },
+  voice: { perIp: 60, global: 600 },
+} as const;
+
+export type DailyRoute = keyof typeof DAILY_LIMITS;
+
+// Ek IP ka aaj ka istemal (user ko uska apna quota dikhane ke liye)
+export async function getIpUsage(ip: string): Promise<Record<string, number>> {
+  await connectDB();
+  const date = todayIST();
+  const routes = Object.keys(DAILY_LIMITS);
+  const docs = await UsageModel.find({
+    key: { $in: routes.map((r) => `ip:${r}:${ip}:${date}`) },
+  }).lean();
+  const out: Record<string, number> = {};
+  for (const d of docs) {
+    const route = d.key.split(":")[1];
+    if (route) out[route] = d.count;
+  }
+  return out;
+}
+
 // Health endpoint ke liye: aaj ke global counts (sirf route naam + number, koi IP nahi)
 export async function getGlobalUsage(): Promise<Record<string, number>> {
   await connectDB();

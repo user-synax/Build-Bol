@@ -2,7 +2,7 @@ import { z } from "zod";
 import { textToSpeech, SarvamError } from "@/server/sarvam";
 import { LANGUAGE_VALUES } from "@/server/schemas";
 import { rateLimited } from "@/server/ratelimit";
-import { withinDailyBudget } from "@/server/usage";
+import { DAILY_LIMITS, withinDailyBudget } from "@/server/usage";
 
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(2500),
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const voice = VOICE_BY_LANGUAGE[parsed.data.language];
-  if (!(await withinDailyBudget("voice", ip, 60, 600))) {
+  if (!(await withinDailyBudget("voice", ip, DAILY_LIMITS.voice.perIp, DAILY_LIMITS.voice.global))) {
     return Response.json(
       { error: "Aaj ka free quota khatm ho gaya hai — kal dobara try karo." },
       { status: 429 }

@@ -9,7 +9,7 @@ import {
   type OutputLanguage,
 } from "@/server/schemas";
 import { rateLimited } from "@/server/ratelimit";
-import { withinDailyBudget } from "@/server/usage";
+import { DAILY_LIMITS, withinDailyBudget } from "@/server/usage";
 
 const bodySchema = z.object({
   summary: z.object({
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
   }
 
   const { summary, transcript, language } = parsed.data;
-  if (!(await withinDailyBudget("generate", ip, 20, 150))) {
+  if (!(await withinDailyBudget("generate", ip, DAILY_LIMITS.generate.perIp, DAILY_LIMITS.generate.global))) {
     return Response.json(
       { error: "Aaj ka free quota khatm ho gaya hai — credits bachane ke liye limit lagi hai. Kal dobara try karo." },
       { status: 429 }
