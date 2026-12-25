@@ -99,8 +99,28 @@ export default function Home() {
       }, 1000);
       recorder.addEventListener("stop", () => clearInterval(timer), { once: true });
     } catch {
-      setError("Mic permission nahi mili — browser mein allow karke dobara try karo");
+      setError("Mic permission nahi mili — browser mein allow karo, ya neeche audio file upload karo");
     }
+  }
+
+  // Mic bina kaam chalane ke liye: phone voice note ya koi bhi audio file upload
+  async function onAudioFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    const url = URL.createObjectURL(file);
+    const duration = await new Promise<number>((resolve) => {
+      const a = new Audio(url);
+      a.onloadedmetadata = () => resolve(a.duration);
+      a.onerror = () => resolve(0);
+    });
+    if (duration > 30) {
+      setError(`Ye audio ${duration.toFixed(0)} sec ka hai — Saaras sirf 30 sec tak leta hai. Chhota clip upload karo.`);
+      return;
+    }
+    setAudioBlob(file);
+    setAudioUrl(url);
+    setSeconds(0);
   }
 
   async function transcribe() {
@@ -251,6 +271,17 @@ export default function Home() {
           </Button>
         ) : (
           <Button onClick={startRecording}>Record karo</Button>
+        )}
+        {!recording && (
+          <label className="text-xs text-muted-foreground">
+            Mic nahi hai? Audio file upload karo
+            <input
+              type="file"
+              accept="audio/*"
+              className="mt-1 block text-xs"
+              onChange={onAudioFile}
+            />
+          </label>
         )}
         {audioUrl && (
           <div className="flex flex-col items-center gap-2">
