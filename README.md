@@ -50,7 +50,7 @@ Koi login nahi. Poora flow ek hi page par step-by-step chalta hai.
 | Speech-to-text | Sarvam Saaras (`saaras:v4`, codemix mode) |
 | Writing | Sarvam 105B (`sarvam-105b`) |
 | Voiceover | Sarvam Bulbul (`bulbul:v4-flash`, `sunny_hi_reels` persona) |
-| Data | GitHub REST API |
+| Data | GitHub REST API; MongoDB (Mongoose) — journey entries ke liye |
 | Video | Canvas + Web Audio + MediaRecorder (browser mein hi, koi render server nahi) |
 | Validation | Zod |
 
@@ -83,6 +83,7 @@ cp .env.example .env.local
 | --- | --- |
 | `SARVAM_API_KEY` | Sarvam dashboard se API key |
 | `GITHUB_TOKEN` | GitHub → Settings → Developer settings → Fine-grained tokens → **Public repositories (read-only)** + `Contents: Read-only`. Bina token ke bhi chalega, lekin rate limit 60/hr ho jayega (token ke saath 5,000/hr) |
+| `MONGODB_URI` | Local ke liye `mongodb://localhost:27017/buildbol`. Deploy par MongoDB Atlas ki SRV string yahan daalna |
 
 ```bash
 bun run dev
@@ -124,7 +125,7 @@ server/
 
 - [x] P0 — Commit fetch, voice note, post generation, reel export
 - [x] P0 — Teenon Sarvam products integrated
-- [ ] P1 — Journey view (Day 1–5 combined recap)
+- [x] P1 — Journey view (Day 1–5 combined recap, MongoDB mein save)
 - [ ] Live demo link
 
 ## Team

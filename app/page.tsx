@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import ReelPlayer from "@/components/ReelPlayer";
 import type { DaySummary } from "@/server/github";
 import { LANGUAGE_VALUES, type GenerateOutput, type OutputLanguage } from "@/server/schemas";
+import type { JourneyEntry } from "@/server/journey";
 
 // IST mein aaj ki date, YYYY-MM-DD
 const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -18,18 +19,6 @@ const STEPS = [
   { n: 4, label: "Reel", desc: "Voiceover aur export" },
   { n: 5, label: "Journey", desc: "Day 1–5 ka recap" },
 ] as const;
-
-const JOURNEY_KEY = "buildbol:journey:v1";
-
-interface JourneyEntry {
-  id: string; // repo + date, dedup ke liye
-  repo: string;
-  date: string;
-  totals: DaySummary["totals"];
-  commits: { message: string; additions: number; deletions: number }[];
-  transcript: string;
-  xPost: string;
-}
 
 // Mic/upload bina chal sake iske liye commits se hi voice-note jaisa text.
 // Ye sirf editable starting point hai — asal posts iske baad LLM se bante hain.
@@ -82,22 +71,25 @@ export default function Home() {
   const [selectedHook, setSelectedHook] = useState(0);
   const [copied, setCopied] = useState("");
 
-  // Step 5: journey (localStorage — MongoDB ki jagah, zero setup)
+  // Step 5: journey (MongoDB via /api/journey)
   const [journey, setJourney] = useState<JourneyEntry[]>([]);
   const [recap, setRecap] = useState<GenerateOutput | null>(null);
   const [recapLoading, setRecapLoading] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(JOURNEY_KEY);
-      if (raw) setJourney(JSON.parse(raw) as JourneyEntry[]);
-    } catch {}
+    fetch("/api/journey")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.entries) setJourney(data.entries);
+      })
+      .catch(() => setError("Journey load nahi hua — MongoDB chal raha hai kya?"));
   }, []);
 
-  function persistJourney(next: JourneyEntry[]) {
-    setJourney(next);
+  async function deleteJourneyEntry(key: string) {
     try {
-      localStorage.setItem(JOURNEY_KEY, JSON.stringify(next));
+      const res = await fetch(`/api/journey?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.entries) setJourney(data.entries);
     } catch {}
   }
 
@@ -245,7 +237,16 @@ export default function Home() {
         transcript,
         xPost: (data as GenerateOutput).xPost,
       };
-      persistJourney([...journey.filter((e) => e.id !== entry.id), entry]);
+      fetch("/api/journey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(entry),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.entries) setJourney(data.entries);
+        })
+        .catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation fail");
     } finally {
@@ -686,9 +687,7 @@ export default function Home() {
                             size="sm"
                             variant="ghost"
                             className="shrink-0 text-muted-foreground"
-                            onClick={() =>
-                              persistJourney(journey.filter((x) => x.id !== e.id))
-                            }
+                            onClick={() => deleteJourneyEntry(e.id)}
                           >
                             Hatao
                           </Button>
